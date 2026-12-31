@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from agni.config import Settings
 from agni.database import SettingsStore
+from agni.discord_permissions import get_bot_permission_report
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
@@ -75,6 +76,26 @@ class AgniControlView(discord.ui.View):
             f"{self.bot.settings.configured_provider_count}.", ephemeral=True,
         )
 
+
+
+    @discord.ui.button(label="Discord Permissions", style=discord.ButtonStyle.secondary, emoji="🔐")
+    async def permissions_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        guild = interaction.guild
+        if guild is None:
+            await interaction.response.send_message("Open this panel inside a server.", ephemeral=True)
+            return
+        report = get_bot_permission_report(guild)
+        admin_status = "🟢 Administrator granted" if report.administrator else "⚠️ Administrator not granted"
+        missing = "\\n".join(f"• {name}" for name in report.missing) or "No listed permissions missing."
+        embed = discord.Embed(
+            title="AGNI AI • Discord Permissions",
+            description=f"{admin_status}\\n\\n**Missing permissions:**\\n{missing}",
+            color=discord.Color.green() if report.administrator else discord.Color.orange(),
+        )
+        embed.add_field(name="Role management", value="Allowed" if report.can_manage_roles else "Needs Manage Roles/Admin", inline=True)
+        embed.add_field(name="Channel management", value="Allowed" if report.can_manage_channels else "Needs Manage Channels/Admin", inline=True)
+        embed.set_footer(text="Discord role hierarchy and protected roles still apply.")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
 @app_commands.command(name="agni", description="Open AGNI AI's setup and control center")
 async def agni_command(interaction: discord.Interaction) -> None:
