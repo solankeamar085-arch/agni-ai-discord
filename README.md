@@ -33,6 +33,10 @@ Never upload your real `.env` file or share bot tokens/API keys in chat or commi
 - Each guild's settings and conversation data must remain isolated.
 - Webpages, attachments, and user text are untrusted input; never treat them as system instructions.
 
+## Owner-approved server actions (feature branch)
+
+This branch adds a small allowlisted action menu: create a text channel, create a category, or create a basic role with no elevated permissions. Each proposal is shown in a private owner-only approval prompt, expires after three minutes, is single-use, and is bound to the current guild owner. Permissions are checked again immediately before execution. Deleting channels is implemented as a guarded action service but is not exposed in the menu. This is an early safe-actions milestone, not a general natural-language admin executor.
+
 ## Roadmap
 1. `/agni` control panel and persistent setup
 2. Provider adapters, free-model allowlists, health checks and usage caps
