@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 from agni.config import Settings
 from agni.database import SettingsStore
 from agni.discord_permissions import get_bot_permission_report
+from agni.server_inventory import build_scan_embeds
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
@@ -78,6 +79,22 @@ class AgniControlView(discord.ui.View):
 
 
 
+    @discord.ui.button(label="Server Inventory & Scan", style=discord.ButtonStyle.primary, emoji="🔎")
+    async def inventory_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        guild = interaction.guild
+        if guild is None or guild.id != self.guild_id or interaction.user.id != self.owner_id:
+            await interaction.response.send_message("This scan is only available to this server's owner.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            embeds = build_scan_embeds(guild)
+            await interaction.followup.send(embeds=embeds, ephemeral=True)
+        except discord.HTTPException:
+            await interaction.followup.send(
+                "Scan report was too large to display. Inventory is read-only; no server changes were made.",
+                ephemeral=True,
+            )
+
     @discord.ui.button(label="Discord Permissions", style=discord.ButtonStyle.secondary, emoji="🔐")
     async def permissions_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         guild = interaction.guild
@@ -89,7 +106,7 @@ class AgniControlView(discord.ui.View):
         missing = "\n".join(f"• {name}" for name in report.missing) or "No listed permissions missing."
         embed = discord.Embed(
             title="AGNI AI • Discord Permissions",
-            description=f"{admin_status}\\n\\n**Missing permissions:**\\n{missing}",
+            description=f"{admin_status}\n\n**Missing permissions:**\n{missing}",
             color=discord.Color.green() if report.administrator else discord.Color.orange(),
         )
         embed.add_field(name="Role management", value="Allowed" if report.can_manage_roles else "Needs Manage Roles/Admin", inline=True)
