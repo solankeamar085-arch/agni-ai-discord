@@ -12,6 +12,8 @@ from agni.config import Settings
 from agni.database import SettingsStore
 from agni.discord_permissions import get_bot_permission_report
 from agni.server_inventory import build_scan_embeds
+from agni.approved_actions import ApprovalStore
+from agni.action_panel import ActionApprovalView, build_approval_embed
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
@@ -26,6 +28,7 @@ class AgniBot(commands.Bot):
         intents.message_content = True
         self.settings = settings
         self.store = SettingsStore(settings.database_path)
+        self.approvals = ApprovalStore()
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self) -> None:
@@ -79,6 +82,17 @@ class AgniControlView(discord.ui.View):
 
 
 
+    @discord.ui.button(label="Safe Server Actions", style=discord.ButtonStyle.success, emoji="🧰")
+    async def actions_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        guild = interaction.guild
+        if guild is None or guild.id != self.guild_id or interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Only this server owner can use server actions.", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            "Choose a safe action to preview. Every change requires a separate owner approval.",
+            view=SafeActionsView(self.bot, guild, self.owner_id), ephemeral=True,
+        )
+
     @discord.ui.button(label="Server Inventory & Scan", style=discord.ButtonStyle.primary, emoji="🔎")
     async def inventory_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         guild = interaction.guild
@@ -113,6 +127,37 @@ class AgniControlView(discord.ui.View):
         embed.add_field(name="Channel management", value="Allowed" if report.can_manage_channels else "Needs Manage Channels/Admin", inline=True)
         embed.set_footer(text="Discord role hierarchy and protected roles still apply.")
         await interaction.response.send_message(embed=embed, ephemeral=True)
+
+class SafeActionsView(discord.ui.View):
+    def __init__(self, bot: AgniBot, guild: discord.Guild, owner_id: int) -> None:
+        super().__init__(timeout=180)
+        self.bot = bot
+        self.guild = guild
+        self.owner_id = owner_id
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id or interaction.guild_id != self.guild.id:
+            await interaction.response.send_message("Only this server owner can use this menu.", ephemeral=True)
+            return False
+        return True
+
+    async def propose(self, interaction: discord.Interaction, kind: str, name: str, reason: str) -> None:
+        plan = await self.bot.approvals.create(self.guild.id, self.owner_id, kind, name, reason)
+        await interaction.response.send_message(embed=build_approval_embed(plan),
+            view=ActionApprovalView(self.guild, plan, self.bot.approvals), ephemeral=True)
+
+    @discord.ui.button(label="Create Text Channel", style=discord.ButtonStyle.primary, emoji="📝")
+    async def text_channel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self.propose(interaction, "create_text_channel", "agni-created", "Owner-approved setup action")
+
+    @discord.ui.button(label="Create Category", style=discord.ButtonStyle.primary, emoji="📁")
+    async def category(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self.propose(interaction, "create_category", "AGNI AI", "Owner-approved setup action")
+
+    @discord.ui.button(label="Create Basic Role", style=discord.ButtonStyle.secondary, emoji="🎭")
+    async def role(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self.propose(interaction, "create_role", "AGNI Helper", "Owner-approved basic role; no elevated permissions")
+
 
 @app_commands.command(name="agni", description="Open AGNI AI's setup and control center")
 async def agni_command(interaction: discord.Interaction) -> None:
