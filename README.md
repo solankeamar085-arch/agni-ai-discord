@@ -39,3 +39,7 @@ Never upload your real `.env` file or share bot tokens/API keys in chat or commi
 3. Member chat / owner-only AI channels with strict permission boundaries
 4. Server inventory and risk scan → owner DM/private log → approval → guarded fixes
 5. Vision, file analysis, memory controls, health/diagnostics and regression tests
+
+## Discord Administrator permission
+
+If you want AGNI to have broad server-management access, follow [`docs/permissions.md`](docs/permissions.md) to invite it with the Administrator permission selected in Discord's OAuth2 URL Generator. AGNI's `/agni` panel includes a **Discord Permissions** diagnostic button to inspect the permissions Discord actually granted. Administrator does not bypass Discord role hierarchy or protected roles, and AGNI's high-impact AI actions will still require owner approval.
