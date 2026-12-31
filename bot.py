@@ -86,7 +86,7 @@ class AgniControlView(discord.ui.View):
             return
         report = get_bot_permission_report(guild)
         admin_status = "🟢 Administrator granted" if report.administrator else "⚠️ Administrator not granted"
-        missing = "\\n".join(f"• {name}" for name in report.missing) or "No listed permissions missing."
+        missing = "\n".join(f"• {name}" for name in report.missing) or "No listed permissions missing."
         embed = discord.Embed(
             title="AGNI AI • Discord Permissions",
             description=f"{admin_status}\\n\\n**Missing permissions:**\\n{missing}",
