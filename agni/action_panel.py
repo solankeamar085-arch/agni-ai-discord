@@ -4,9 +4,57 @@ import logging
 
 import discord
 
-from agni.approved_actions import ApprovalStore, ActionPlan, execute_approved_action
+from agni.approved_actions import ActionKind, ApprovalStore, ActionPlan, execute_approved_action
 
 log = logging.getLogger("agni.action_panel")
+
+
+class ActionProposalModal(discord.ui.Modal):
+    def __init__(
+        self, guild: discord.Guild, owner_id: int, kind: ActionKind, store: ApprovalStore,
+    ) -> None:
+        super().__init__(title="Propose AGNI Server Action", timeout=180)
+        self.guild = guild
+        self.owner_id = owner_id
+        self.kind = kind
+        self.store = store
+        self.name_input = discord.ui.TextInput(
+            label="Name",
+            placeholder="Enter the new channel, category, or role name",
+            min_length=1,
+            max_length=100,
+            required=True,
+        )
+        self.reason_input = discord.ui.TextInput(
+            label="Reason (optional)",
+            placeholder="Why should AGNI create this item?",
+            style=discord.TextStyle.paragraph,
+            max_length=240,
+            required=False,
+        )
+        self.add_item(self.name_input)
+        self.add_item(self.reason_input)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        if interaction.guild_id != self.guild.id or interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Only this server's owner can propose this action.", ephemeral=True)
+            return
+        try:
+            plan = await self.store.create(
+                self.guild.id,
+                self.owner_id,
+                self.kind,
+                str(self.name_input.value),
+                str(self.reason_input.value or "Owner request"),
+            )
+        except ValueError as exc:
+            await interaction.response.send_message(f"Action not accepted: {exc}", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            embed=build_approval_embed(plan),
+            view=ActionApprovalView(self.guild, plan, self.store),
+            ephemeral=True,
+        )
 
 
 class ActionApprovalView(discord.ui.View):
