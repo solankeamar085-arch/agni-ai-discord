@@ -13,7 +13,7 @@ from agni.database import SettingsStore
 from agni.discord_permissions import get_bot_permission_report
 from agni.server_inventory import build_scan_embeds
 from agni.approved_actions import ApprovalStore
-from agni.action_panel import ActionApprovalView, build_approval_embed
+from agni.action_panel import ActionProposalModal
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
@@ -141,22 +141,23 @@ class SafeActionsView(discord.ui.View):
             return False
         return True
 
-    async def propose(self, interaction: discord.Interaction, kind: str, name: str, reason: str) -> None:
-        plan = await self.bot.approvals.create(self.guild.id, self.owner_id, kind, name, reason)
-        await interaction.response.send_message(embed=build_approval_embed(plan),
-            view=ActionApprovalView(self.guild, plan, self.bot.approvals), ephemeral=True)
-
     @discord.ui.button(label="Create Text Channel", style=discord.ButtonStyle.primary, emoji="📝")
     async def text_channel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self.propose(interaction, "create_text_channel", "agni-created", "Owner-approved setup action")
+        await interaction.response.send_modal(
+            ActionProposalModal(self.guild, self.owner_id, "create_text_channel", self.bot.approvals)
+        )
 
     @discord.ui.button(label="Create Category", style=discord.ButtonStyle.primary, emoji="📁")
     async def category(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self.propose(interaction, "create_category", "AGNI AI", "Owner-approved setup action")
+        await interaction.response.send_modal(
+            ActionProposalModal(self.guild, self.owner_id, "create_category", self.bot.approvals)
+        )
 
     @discord.ui.button(label="Create Basic Role", style=discord.ButtonStyle.secondary, emoji="🎭")
     async def role(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self.propose(interaction, "create_role", "AGNI Helper", "Owner-approved basic role; no elevated permissions")
+        await interaction.response.send_modal(
+            ActionProposalModal(self.guild, self.owner_id, "create_role", self.bot.approvals)
+        )
 
 
 @app_commands.command(name="agni", description="Open AGNI AI's setup and control center")
